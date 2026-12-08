@@ -38,12 +38,12 @@ jobs:
         run: |
           # Rewrites hard-coded format lists in the project's own CMake files
           # (set(FORMATS ...) or a FORMATS line inside juce_add_plugin) so only
-          # AUv3 + Standalone are built. Lists that use a variable are left alone.
+          # AUv3 + Standalone are built, even when the list comes from a variable.
           FILES=$(find . -name CMakeLists.txt -not -path './JUCE/*' -not -path './build-ios/*' \
                     -not -path '*/modules/*' -not -path '*/libs/*' -not -path '*/lib/*' -not -path '*/external/*')
           for F in $FILES; do
             perl -0pi -e 's/set\(\s*FORMATS\b[^)\$]*\)/set(FORMATS AUv3 Standalone)/g' "$F"
-            perl -pi -e 's/^(\s*)FORMATS\s+(?![^\n]*\$\{)[^\n#)]*/$1FORMATS AUv3 Standalone /' "$F"
+            perl -pi -e 's/^(\s*)FORMATS\s+[^\n#)]*/$1FORMATS AUv3 Standalone /' "$F"
           done
           echo "Format lines now:"
           grep -n -E 'FORMATS' $FILES || echo "(no FORMATS lines found)"
@@ -52,7 +52,8 @@ jobs:
         run: |
           # Older JUCE uses CGWindowListCreateImage, which macOS 15 removed.
           # It is only used for window screenshots, so stub it out.
-          FILES=$(grep -rl 'CGWindowListCreateImage' JUCE/modules 2>/dev/null || true)
+          FILES=$(grep -rl --include='*.mm' --include='*.cpp' --include='*.h' 'CGWindowListCreateImage' . 2>/dev/null \
+                  | grep '/modules/juce_' | grep -v '^./build-ios/' || true)
           if [ -z "$FILES" ]; then echo "JUCE is recent enough, nothing to patch"; exit 0; fi
           for F in $FILES; do
             echo "Patching $F"
